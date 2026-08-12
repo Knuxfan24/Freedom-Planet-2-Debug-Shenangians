@@ -26,7 +26,7 @@ namespace FP2_Knux_Debug
             // Set the screen size config options.
             configScreen = Config.Bind("Screen Size",
                                        "Enabled",
-                                       true,
+                                       false,
                                        "Whether or not to force resize the window whenever FPStage runs its Start function.");
             configScreenWidth = Config.Bind("Screen Size",
                                             "Width",
