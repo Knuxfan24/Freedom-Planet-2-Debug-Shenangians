@@ -6,16 +6,23 @@ namespace FP2_Knux_Debug.Patchers
     internal class FPPlayerPatcher
     {
         private static FPPlayer player;
+        private static bool Noclip;
         private static bool OHKO;
         private static bool God;
-        private static int CheckpointIndex;
+        private static int CheckpointIndex = -1;
 
         [HarmonyPostfix]
         [HarmonyPatch(typeof(FPPlayer), "Start")]
         private static void Setup(FPPlayer __instance)
         {
+            // Get a reference to the player.
             player = __instance;
-            CheckpointIndex = 0;
+
+            // Reset the noclip flag so we don't spawn in the Free Move state.
+            Noclip = false;
+
+            // Reset the checkpoint index to -1 so that warping forward doesn't skip the first checkpoint.
+            CheckpointIndex = -1;
         }
 
         [HarmonyPostfix]
@@ -46,7 +53,7 @@ namespace FP2_Knux_Debug.Patchers
                     // Cycle backwards through the checkpoints.
                     if (Input.GetKeyDown(KeyCode.LeftArrow))
                     {
-                        if (CheckpointIndex == 0)
+                        if (CheckpointIndex <= 0)
                             CheckpointIndex = FPStagePatcher.checkponts.Length - 1;
                         else
                             CheckpointIndex--;
@@ -57,7 +64,7 @@ namespace FP2_Knux_Debug.Patchers
                     // Cycle forwards through the checkpoints.
                     if (Input.GetKeyDown(KeyCode.RightArrow))
                     {
-                        if (CheckpointIndex == FPStagePatcher.checkponts.Length - 1)
+                        if (CheckpointIndex >= FPStagePatcher.checkponts.Length - 1)
                             CheckpointIndex = 0;
                         else
                             CheckpointIndex++;
@@ -81,12 +88,14 @@ namespace FP2_Knux_Debug.Patchers
                 // Toggle the player's state and collision.
                 if (player.state != State_FreeMove)
                 {
+                    Noclip = true;
                     player.terrainCollision = false;
                     player.state = State_FreeMove;
                     consoleLog.LogInfo("Free Movement Mode activated");
                 }
                 else
                 {
+                    Noclip = false;
                     player.hbHurt.enabled = true;
                     player.hbTouch.enabled = true;
                     player.terrainCollision = true;
@@ -94,6 +103,10 @@ namespace FP2_Knux_Debug.Patchers
                     consoleLog.LogInfo("Free Movement Mode disabled");
                 }
             }
+
+            // If the noclip flag is set but we're not in the Free Move state, then force us back into it.
+            if (player.state != new FPObjectState(State_FreeMove) && Noclip)
+                player.state = State_FreeMove;
             #endregion
 
             #region One Hit KO
@@ -124,8 +137,6 @@ namespace FP2_Knux_Debug.Patchers
             #endregion
         }
 
-        // TODO: Might be worth implementing a state checker similar to how Sonic checks if he's been kicked out of a Wisp state early.
-            // As things like Springs can kick the player out of the FreeMove state without restoring stuff.
         private static void State_FreeMove()
         {
             // Kill the touch and hurt hitboxes.
